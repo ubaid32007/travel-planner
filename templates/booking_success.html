@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Booking received{% endblock %}
+{% block content %}
+<div class="panel center narrow">
+  <div class="big-emoji">🎉</div>
+  <h1>Request received!</h1>
+  <p class="muted">Keep your reference number. You'll need it with your email to check the status.</p>
+  <div class="refbox" id="ref">{{ b.reference }}</div>
+  <p>{{ status_badge(b.status) }}</p>
+  <dl class="facts left">
+    <div><dt>Trip</dt><dd>{{ b.title }}</dd></div>
+    <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>
+    <div><dt>Travelers</dt><dd>{{ b.travelers }}</dd></div>
+    <div><dt>Total</dt><dd>{{ b.total_price|money }}</dd></div>
+    <div><dt>Contact</dt><dd>{{ b.contact_name }} · {{ b.email }}</dd></div>
+  </dl>
+  <div class="actions">
+    <button class="btn btn-ghost" type="button" data-copy="#ref">Copy reference</button>
+    <a class="btn" href="{{ url_for('track') }}">Track my booking</a>
+  </div>
+</div>
+{% endblock %}

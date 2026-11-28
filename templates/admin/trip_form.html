@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import errors_box %}
+{% block title %}{{ 'Add trip' if mode == 'new' else 'Edit trip' }}{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<h1>{{ 'Add trip' if mode == 'new' else 'Edit trip' }}</h1>
+{{ errors_box(errors) }}
+<form method="post" class="panel stack">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <div class="two">
+    <label>Title <input name="title" required value="{{ trip.title or '' }}"></label>
+    <label>Destination <input name="destination" required value="{{ trip.destination or '' }}"></label>
+    <label>Category
+      <select name="category" required>
+        {% for c in CATEGORIES %}<option {{ 'selected' if trip.category == c }}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Start date <input type="date" name="start_date" required value="{{ trip.start_date or '' }}"></label>
+    <label>Duration (days) <input type="number" min="1" name="duration_days" required value="{{ trip.duration_days or '' }}"></label>
+    <label>Price per person (PKR) <input type="number" min="0" step="100" name="price" required value="{{ trip.get('price')|int if trip.get('price') not in (none, '') else '' }}"></label>
+    <label>Capacity (seats) <input type="number" min="1" name="capacity" required value="{{ trip.capacity or '' }}"></label>
+    <label>Emoji <input name="emoji" maxlength="4" value="{{ trip.emoji or '🧭' }}"></label>
+  </div>
+  <label>Card colour
+    <select name="theme">
+      {% for c in THEMES %}<option value="{{ loop.index0 }}" {{ 'selected' if trip.theme == loop.index0 }}>Theme {{ loop.index }} ({{ c[0] }} → {{ c[1] }})</option>{% endfor %}
+    </select>
+  </label>
+  <label>Description <textarea name="description" rows="3" required>{{ trip.description or '' }}</textarea></label>
+  <label>Itinerary <span class="muted small">(one line per day, e.g. "Day 1: Arrive in Skardu")</span>
+    <textarea name="itinerary" rows="6">{{ trip.itinerary or '' }}</textarea>
+  </label>
+  <label class="check"><input type="checkbox" name="is_active" {{ 'checked' if trip.is_active }}> Visible to customers</label>
+  <div class="actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin_trips') }}">Cancel</a>
+    <button class="btn" type="submit">Save trip</button>
+  </div>
+</form>
+{% endblock %}

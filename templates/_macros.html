@@ -1,0 +1,19 @@
+{% macro status_badge(status) %}
+  <span class="badge badge-{{ status|lower }}">{{ status }}</span>
+{% endmacro %}
+
+{% macro trip_cover(trip, big=False) %}
+  <div class="cover {{ 'cover-big' if big }}" style="--c1: {{ trip.c1 }}; --c2: {{ trip.c2 }};">
+    <span class="cover-emoji">{{ trip.emoji }}</span>
+    <span class="chip">{{ trip.category }}</span>
+  </div>
+{% endmacro %}
+
+{% macro errors_box(errors) %}
+  {% if errors %}
+    <div class="flash flash-error" role="alert">
+      <strong>Please fix the following:</strong>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+{% endmacro %}

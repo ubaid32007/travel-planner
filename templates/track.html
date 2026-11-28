@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Track booking{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>Track your booking</h1>
+  <p class="muted">Enter the reference number you received and the email used when booking.</p>
+  <form method="post" class="stack">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Reference number
+      <input name="reference" value="{{ reference }}" placeholder="TRP-AB12CD" required style="text-transform:uppercase">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{ email }}" required>
+    </label>
+    <button class="btn" type="submit">Find booking</button>
+  </form>
+</div>
+{% endblock %}

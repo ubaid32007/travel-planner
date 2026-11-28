@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Booking {{ b.reference }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('track') }}">← Track another booking</a></p>
+<div class="detail">
+  <div class="detail-main stack">
+    <section class="panel">
+      <div class="row-between">
+        <div>
+          <p class="muted small">Booking reference</p>
+          <h1 class="mono">{{ b.reference }}</h1>
+        </div>
+        {{ status_badge(b.status) }}
+      </div>
+      <ol class="steps">
+        {% set order = ['Pending', 'Confirmed'] %}
+        <li class="done">Request submitted</li>
+        <li class="{{ 'done' if b.status in ('Confirmed',) else ('stop' if b.status in ('Rejected','Cancelled') else '') }}">
+          {% if b.status == 'Rejected' %}Rejected{% elif b.status == 'Cancelled' %}Cancelled{% else %}Confirmed by our team{% endif %}
+        </li>
+      </ol>
+      {% if b.admin_note %}
+        <div class="note"><strong>Message from our team</strong><br>{{ b.admin_note }}</div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Passengers</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Gender</th><th>ID</th></tr></thead>
+          <tbody>
+            {% for p in pax %}
+            <tr><td>{{ loop.index }}</td><td>{{ p.full_name }}</td><td>{{ p.age }}</td><td>{{ p.gender }}</td>
+                <td>{{ '•' * (p.id_number|length - 3) }}{{ p.id_number[-3:] }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="panel sticky">
+    <h2>Trip details</h2>
+    <p><strong>{{ b.emoji }} {{ b.title }}</strong></p>
+    <dl class="facts">
+      <div><dt>Destination</dt><dd>{{ b.destination }}</dd></div>
+      <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ b.duration_days }} days</dd></div>
+      <div><dt>Travelers</dt><dd>{{ b.travelers }}</dd></div>
+      <div class="total"><dt>Total</dt><dd>{{ b.total_price|money }}</dd></div>
+      <div><dt>Submitted</dt><dd>{{ b.created_at|pretty_datetime }}</dd></div>
+      <div><dt>Last update</dt><dd>{{ b.updated_at|pretty_datetime }}</dd></div>
+    </dl>
+    {% if b.status in ('Pending', 'Confirmed') %}
+    <form method="post" action="{{ url_for('cancel_booking', reference=b.reference) }}"
+          onsubmit="return confirm('Cancel this booking?');">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="email" value="{{ b.email }}">
+      <button class="btn btn-danger btn-block" type="submit">Cancel booking</button>
+    </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

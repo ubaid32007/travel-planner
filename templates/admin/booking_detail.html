@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Booking {{ b.reference }}{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<p class="crumbs"><a href="{{ url_for('admin_bookings') }}">← All bookings</a></p>
+<div class="detail">
+  <div class="detail-main stack">
+    <section class="panel">
+      <div class="row-between">
+        <h1 class="mono">{{ b.reference }}</h1>{{ status_badge(b.status) }}
+      </div>
+      <dl class="facts">
+        <div><dt>Trip</dt><dd>{{ b.emoji }} {{ b.title }}</dd></div>
+        <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>
+        <div><dt>Contact</dt><dd>{{ b.contact_name }}</dd></div>
+        <div><dt>Email</dt><dd>{{ b.email }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ b.phone }}</dd></div>
+        <div><dt>Travelers</dt><dd>{{ b.travelers }}</dd></div>
+        <div class="total"><dt>Total</dt><dd>{{ b.total_price|money }}</dd></div>
+        <div><dt>Submitted</dt><dd>{{ b.created_at|pretty_datetime }}</dd></div>
+      </dl>
+      {% if b.special_requests %}<div class="note"><strong>Special requests</strong><br>{{ b.special_requests }}</div>{% endif %}
+    </section>
+    <section class="panel">
+      <h2>Passengers</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Gender</th><th>CNIC / Passport</th></tr></thead>
+          <tbody>
+          {% for p in pax %}
+            <tr><td>{{ loop.index }}</td><td>{{ p.full_name }}</td><td>{{ p.age }}</td><td>{{ p.gender }}</td><td>{{ p.id_number }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <aside class="panel sticky">
+    <h2>Review booking</h2>
+    <p class="muted small">Current status: {{ status_badge(b.status) }}</p>
+    <form method="post" class="stack">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Message to customer <span class="muted small">(optional)</span>
+        <textarea name="admin_note" rows="4" placeholder="e.g. Please pay the advance within 48 hours.">{{ b.admin_note }}</textarea>
+      </label>
+      {% if b.status != 'Confirmed' %}
+        <button class="btn btn-block btn-confirm" type="submit" name="status" value="Confirmed">✔ Confirm booking</button>
+      {% endif %}
+      {% if b.status != 'Rejected' %}
+        <button class="btn btn-block btn-danger" type="submit" name="status" value="Rejected">✖ Reject booking</button>
+      {% endif %}
+      {% if b.status != 'Pending' %}
+        <button class="btn btn-block btn-ghost" type="submit" name="status" value="Pending">Set back to Pending</button>
+      {% endif %}
+      {% if b.status != 'Cancelled' %}
+        <button class="btn btn-block btn-ghost" type="submit" name="status" value="Cancelled">Mark as Cancelled</button>
+      {% endif %}
+    </form>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Bookings{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<h1>Bookings</h1>
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search reference, name or email">
+  <select name="status">
+    <option value="">All statuses</option>
+    {% for s in BOOKING_STATUSES %}<option {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  {% if q or status %}<a class="btn btn-ghost" href="{{ url_for('admin_bookings') }}">Reset</a>{% endif %}
+</form>
+<div class="panel">
+  {% if bookings %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reference</th><th>Trip</th><th>Contact</th><th>Pax</th><th>Total</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for b in bookings %}
+        <tr>
+          <td><a class="mono" href="{{ url_for('admin_booking', reference=b.reference) }}">{{ b.reference }}</a></td>
+          <td>{{ b.title }}</td>
+          <td>{{ b.contact_name }}<div class="muted small">{{ b.email }}</div></td>
+          <td>{{ b.travelers }}</td>
+          <td>{{ b.total_price|money }}</td>
+          <td>{{ b.created_at|pretty_datetime }}</td>
+          <td>{{ status_badge(b.status) }}</td>
+          <td class="actions-cell">
+            {% if b.status == 'Pending' %}
+            <form method="post" action="{{ url_for('admin_booking', reference=b.reference) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+              <button class="btn btn-sm btn-confirm" type="submit" name="status" value="Confirmed">Confirm</button>
+              <button class="btn btn-sm btn-danger" type="submit" name="status" value="Rejected">Reject</button>
+            </form>
+            {% else %}
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('admin_booking', reference=b.reference) }}">Open</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No bookings found.</p>{% endif %}
+</div>
+{% endblock %}

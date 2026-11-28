@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import errors_box %}
+{% block title %}Book {{ trip.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('trip_detail', trip_id=trip.id) }}">← Back to trip</a></p>
+<h1>Request a booking</h1>
+<p class="muted">{{ trip.title }} · {{ trip.destination }} · departs {{ trip.start_date|pretty_date }}</p>
+
+{{ errors_box(errors) }}
+
+<form method="post" class="booking-layout" id="booking-form" novalidate
+      data-price="{{ trip.price }}" data-max="{{ [trip.seats_left, max_travelers]|min }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+  <div class="stack">
+    <section class="panel">
+      <h2>Contact person</h2>
+      <div class="two">
+        <label>Full name
+          <input name="contact_name" required value="{{ form.contact_name or '' }}" autocomplete="name">
+        </label>
+        <label>Email
+          <input type="email" name="email" required value="{{ form.email or '' }}" autocomplete="email">
+        </label>
+        <label>Phone
+          <input type="tel" name="phone" required value="{{ form.phone or '' }}" autocomplete="tel" placeholder="+92 300 1234567">
+        </label>
+        <label>Number of travelers
+          <select name="travelers" id="travelers">
+            {% for n in range(1, [trip.seats_left, max_travelers]|min + 1) %}
+              <option value="{{ n }}" {{ 'selected' if form.travelers|string == n|string }}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Passenger details</h2>
+      <p class="muted small">Enter names exactly as they appear on each traveler's CNIC or passport.</p>
+      <div id="passengers">
+        {% for p in passengers %}
+        <fieldset class="passenger">
+          <legend>Passenger <span class="pnum">{{ loop.index }}</span></legend>
+          <div class="four">
+            <label>Full name <input name="p_name" value="{{ p.full_name }}" required></label>
+            <label>Age <input name="p_age" type="number" min="0" max="120" value="{{ p.age }}" required></label>
+            <label>Gender
+              <select name="p_gender" required>
+                <option value="">Select</option>
+                {% for g in ['Male', 'Female', 'Other'] %}<option {{ 'selected' if p.gender == g }}>{{ g }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>CNIC / Passport no. <input name="p_id" value="{{ p.id_number }}" required></label>
+          </div>
+        </fieldset>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Special requests <span class="muted small">(optional)</span></h2>
+      <textarea name="special_requests" rows="3" placeholder="Dietary needs, accessibility, room preferences…">{{ form.special_requests or '' }}</textarea>
+    </section>
+  </div>
+
+  <aside class="panel sticky summary">
+    <h2>Summary</h2>
+    <p><strong>{{ trip.title }}</strong></p>
+    <dl class="facts">
+      <div><dt>Price per person</dt><dd>{{ trip.price|money }}</dd></div>
+      <div><dt>Travelers</dt><dd id="sum-n">1</dd></div>
+      <div class="total"><dt>Total</dt><dd id="sum-total">{{ trip.price|money }}</dd></div>
+    </dl>
+    <button class="btn btn-block" type="submit">Submit booking request</button>
+    <p class="muted small">Seats left: {{ trip.seats_left }}. Your request starts as <em>Pending</em> until our team confirms it.</p>
+  </aside>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}"></script>{% endblock %}

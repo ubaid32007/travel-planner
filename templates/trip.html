@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import trip_cover %}
+{% block title %}{{ trip.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('index') }}">← All trips</a></p>
+<div class="detail">
+  <div class="detail-main">
+    {{ trip_cover(trip, big=True) }}
+    <h1>{{ trip.title }}</h1>
+    <p class="muted">📍 {{ trip.destination }}</p>
+    <p class="lead">{{ trip.description }}</p>
+
+    {% if itinerary %}
+    <h2>Itinerary</h2>
+    <ol class="timeline">
+      {% for line in itinerary %}
+        {% set parts = line.split(':', 1) %}
+        <li>
+          {% if parts|length == 2 %}<strong>{{ parts[0] }}</strong><span>{{ parts[1].strip() }}</span>
+          {% else %}<span>{{ line }}</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </div>
+
+  <aside class="panel sticky">
+    <div class="price price-lg">{{ trip.price|money }}</div>
+    <div class="muted small">per person</div>
+    <dl class="facts">
+      <div><dt>Departure</dt><dd>{{ trip.start_date|pretty_date }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ trip.duration_days }} day{{ 's' if trip.duration_days != 1 }}</dd></div>
+      <div><dt>Category</dt><dd>{{ trip.category }}</dd></div>
+      <div><dt>Seats left</dt><dd>{{ trip.seats_left }} of {{ trip.capacity }}</dd></div>
+    </dl>
+    {% if trip.seats_left > 0 %}
+      <form method="get" action="{{ url_for('book', trip_id=trip.id) }}">
+        <label for="travelers">Travelers</label>
+        <select id="travelers" name="travelers">
+          {% for n in range(1, [trip.seats_left, 10]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-block" type="submit">Request booking</button>
+      </form>
+      <p class="muted small">No payment now. Our team reviews every request and confirms by email.</p>
+    {% else %}
+      <p class="warn">This trip is fully booked.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Admin dashboard{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<h1>Dashboard</h1>
+<div class="stats">
+  <div class="stat"><span>{{ counts['Pending'] }}</span>Pending</div>
+  <div class="stat"><span>{{ counts['Confirmed'] }}</span>Confirmed</div>
+  <div class="stat"><span>{{ counts['Rejected'] + counts['Cancelled'] }}</span>Rejected / cancelled</div>
+  <div class="stat"><span>{{ trips_total }}</span>Trips</div>
+  <div class="stat wide"><span>{{ revenue|money }}</span>Confirmed revenue</div>
+</div>
+
+<section class="panel">
+  <div class="row-between">
+    <h2>Recent bookings</h2>
+    <a href="{{ url_for('admin_bookings', status='Pending') }}">Review pending →</a>
+  </div>
+  {% if recent %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reference</th><th>Trip</th><th>Contact</th><th>Travelers</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr>
+          <td><a class="mono" href="{{ url_for('admin_booking', reference=r.reference) }}">{{ r.reference }}</a></td>
+          <td>{{ r.title }}</td><td>{{ r.contact_name }}</td><td>{{ r.travelers }}</td>
+          <td>{{ r.total_price|money }}</td><td>{{ status_badge(r.status) }}</td>
+          <td class="actions-cell">
+            {% if r.status == 'Pending' %}
+            <form method="post" action="{{ url_for('admin_booking', reference=r.reference) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="/admin">
+              <button class="btn btn-sm btn-confirm" type="submit" name="status" value="Confirmed">Confirm</button>
+              <button class="btn btn-sm btn-danger" type="submit" name="status" value="Rejected">Reject</button>
+            </form>
+            {% else %}
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('admin_booking', reference=r.reference) }}">Open</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No bookings yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Manage trips{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<div class="row-between">
+  <h1>Trips</h1>
+  <a class="btn" href="{{ url_for('admin_trip_new') }}">+ Add trip</a>
+</div>
+<div class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Trip</th><th>Departure</th><th>Price</th><th>Seats</th><th>Visible</th><th></th></tr></thead>
+      <tbody>
+      {% for t in trips %}
+        <tr>
+          <td>{{ t.emoji }} <strong>{{ t.title }}</strong><div class="muted small">{{ t.destination }} · {{ t.category }}</div></td>
+          <td>{{ t.start_date|pretty_date }}</td>
+          <td>{{ t.price|money }}</td>
+          <td>{{ t.capacity - t.seats_left }} / {{ t.capacity }}</td>
+          <td><span class="badge {{ 'badge-confirmed' if t.is_active else 'badge-cancelled' }}">{{ 'Live' if t.is_active else 'Hidden' }}</span></td>
+          <td class="actions-cell">
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('admin_trip_edit', trip_id=t.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('admin_trip_toggle', trip_id=t.id) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-ghost" type="submit">{{ 'Hide' if t.is_active else 'Show' }}</button>
+            </form>
+            <form method="post" action="{{ url_for('admin_trip_delete', trip_id=t.id) }}" class="inline"
+                  onsubmit="return confirm('Delete this trip permanently?');">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
