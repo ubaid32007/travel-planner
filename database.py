@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS passengers (
     id_number TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY
+);
+
 CREATE INDEX IF NOT EXISTS idx_bookings_trip ON bookings(trip_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status);
 CREATE INDEX IF NOT EXISTS idx_passengers_booking ON passengers(booking_id);
@@ -235,17 +239,34 @@ def _seed_trips(conn):
     )
 
 
+def _claim(conn, key):
+    """Try to insert a marker row. True only for the single caller that inserted it."""
+    cur = conn.execute("INSERT OR IGNORE INTO meta (key) VALUES (?)", (key,))
+    return cur.rowcount == 1
+
+
 def init_db(conn=None, seed=True):
     own = conn is None
     conn = conn or connect()
     conn.executescript(SCHEMA)
     if seed:
-        if conn.execute("SELECT COUNT(*) FROM trips").fetchone()[0] == 0:
-            _seed_trips(conn)
-        if conn.execute("SELECT COUNT(*) FROM admins").fetchone()[0] == 0:
+        # On serverless hosts several instances can start at the same moment. Each one
+        # tries to claim a marker row; the primary key lets exactly one of them win,
+        # so the sample data is only ever seeded once.
+        if _claim(conn, "seeded"):
+            if conn.execute("SELECT COUNT(*) FROM trips").fetchone()[0] == 0:
+                _seed_trips(conn)
             conn.execute(
-                "INSERT INTO admins (username, password_hash) VALUES (?, ?)",
+                "INSERT OR IGNORE INTO admins (username, password_hash) VALUES (?, ?)",
                 ("admin", generate_password_hash("admin123")),
+            )
+        # One-time cleanup of sample trips that an earlier, racy start-up inserted twice.
+        # Never touches a trip that already has bookings.
+        if _claim(conn, "dedupe_v1"):
+            conn.execute(
+                """DELETE FROM trips
+                   WHERE id NOT IN (SELECT MIN(id) FROM trips GROUP BY title, destination, start_date)
+                     AND id NOT IN (SELECT trip_id FROM bookings)"""
             )
     conn.commit()
     if own:
