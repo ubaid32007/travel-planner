@@ -12,6 +12,7 @@
     <div><dt>Trip</dt><dd>{{ b.title }}</dd></div>
     <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>
     <div><dt>Travelers</dt><dd>{{ b.travelers }}</dd></div>
+    <div><dt>Booking for</dt><dd>{% if b.booking_type == 'Family' %}Family{% if b.family_name %} · {{ b.family_name }}{% endif %}{% else %}Individual{% endif %}</dd></div>
     <div><dt>Total</dt><dd>{{ b.total_price|money }}</dd></div>
     <div><dt>Contact</dt><dd>{{ b.contact_name }} · {{ b.email }}</dd></div>
   </dl>

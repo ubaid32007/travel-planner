@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     email TEXT NOT NULL,
     phone TEXT NOT NULL,
     travelers INTEGER NOT NULL CHECK (travelers > 0),
+    booking_type TEXT NOT NULL DEFAULT 'Individual',
+    family_name TEXT NOT NULL DEFAULT '',
     total_price REAL NOT NULL,
     special_requests TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'Pending',
@@ -245,10 +247,28 @@ def _claim(conn, key):
     return cur.rowcount == 1
 
 
+def _migrate(conn):
+    """Add columns introduced after the first release to databases that already exist."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
+    for name, ddl in (
+        ("booking_type", "ALTER TABLE bookings ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'Individual'"),
+        ("family_name", "ALTER TABLE bookings ADD COLUMN family_name TEXT NOT NULL DEFAULT ''"),
+    ):
+        if name not in cols:
+            try:
+                conn.execute(ddl)
+            except Exception:
+                # Another instance may have added it a moment ago; re-check before giving up.
+                again = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
+                if name not in again:
+                    raise
+
+
 def init_db(conn=None, seed=True):
     own = conn is None
     conn = conn or connect()
     conn.executescript(SCHEMA)
+    _migrate(conn)
     if seed:
         # On serverless hosts several instances can start at the same moment. Each one
         # tries to claim a marker row; the primary key lets exactly one of them win,

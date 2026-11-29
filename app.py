@@ -182,9 +182,20 @@ def create_app(db_path=None):
                 "phone": f.get("phone", "").strip(),
                 "travelers": f.get("travelers", "1").strip(),
                 "special_requests": f.get("special_requests", "").strip(),
+                "booking_type": f.get("booking_type", "Individual").strip(),
+                "family_name": f.get("family_name", "").strip(),
             }
             if not form["contact_name"]:
                 errors.append("Contact name is required.")
+            if form["booking_type"] not in ("Individual", "Family"):
+                form["booking_type"] = "Individual"
+            if form["booking_type"] == "Family":
+                if not form["family_name"]:
+                    errors.append("Please enter the family name for a family booking.")
+                elif len(form["family_name"]) > 80:
+                    errors.append("Family name must be 80 characters or fewer.")
+            else:
+                form["family_name"] = ""
             if not EMAIL_RE.match(form["email"]):
                 errors.append("Please enter a valid email address.")
             if not PHONE_RE.match(form["phone"]):
@@ -236,10 +247,12 @@ def create_app(db_path=None):
                 try:
                     cur = db.execute(
                         """INSERT INTO bookings (reference, trip_id, contact_name, email,
-                           phone, travelers, total_price, special_requests)
-                           VALUES (?,?,?,?,?,?,?,?)""",
+                           phone, travelers, total_price, special_requests,
+                           booking_type, family_name)
+                           VALUES (?,?,?,?,?,?,?,?,?,?)""",
                         (ref, trip_id, form["contact_name"], form["email"].lower(),
-                         form["phone"], n, total, form["special_requests"]),
+                         form["phone"], n, total, form["special_requests"],
+                         form["booking_type"], form["family_name"]),
                     )
                     db.executemany(
                         "INSERT INTO passengers (booking_id, full_name, age, gender, id_number) "

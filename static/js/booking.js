@@ -46,6 +46,19 @@
 
   select.addEventListener("change", sync);
 
+  // Family bookings: show (and require) the family name only when "Family" is chosen.
+  const typeSel = document.getElementById("booking-type");
+  const famWrap = document.getElementById("family-name-wrap");
+  const famInput = document.getElementById("family-name");
+  function syncType() {
+    if (!typeSel || !famWrap || !famInput) return;
+    const family = typeSel.value === "Family";
+    famWrap.style.display = family ? "" : "none"; // label{display:grid} would override [hidden]
+    famInput.required = family;
+  }
+  if (typeSel) typeSel.addEventListener("change", syncType);
+  syncType();
+
   // Preselect traveler count from ?travelers= on first load (GET flow).
   const wanted = new URLSearchParams(location.search).get("travelers");
   if (wanted && !container.dataset.rendered && !form.querySelector(".flash-error")) {
