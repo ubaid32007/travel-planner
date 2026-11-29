@@ -1,4 +1,6 @@
 """Travel Booking & Trip Planner - Flask application (TEAM 17)."""
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -25,9 +27,21 @@ THEMES = [
 ]
 
 
+def _secret_key():
+    """Session-signing key: SECRET_KEY if set; otherwise derived from the Turso token
+    (a secret that only exists in the host's settings); otherwise a development default."""
+    explicit = os.environ.get("SECRET_KEY")
+    if explicit:
+        return explicit
+    token = os.environ.get("TURSO_AUTH_TOKEN")
+    if token:
+        return hmac.new(token.encode(), b"travel-planner-session-key", hashlib.sha256).hexdigest()
+    return "dev-only-change-me"
+
+
 def create_app(db_path=None):
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
+    app.config["SECRET_KEY"] = _secret_key()
     app.config["DB_PATH"] = db_path or database.DB_PATH
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
