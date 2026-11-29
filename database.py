@@ -3,7 +3,7 @@ import os
 import sqlite3
 from datetime import date, timedelta
 
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Vercel's filesystem is read-only except /tmp, so the local fallback goes there.
@@ -264,6 +264,19 @@ def _migrate(conn):
                     raise
 
 
+def _sync_admin_password(conn):
+    password = os.environ.get("ADMIN_PASSWORD")
+    if not password:
+        return  # not configured: leave the stored password exactly as it is
+    row = conn.execute("SELECT password_hash FROM admins WHERE username = ?", ("admin",)).fetchone()
+    if row is None:
+        conn.execute("INSERT INTO admins (username, password_hash) VALUES (?, ?)",
+                     ("admin", generate_password_hash(password)))
+    elif not check_password_hash(row["password_hash"], password):
+        conn.execute("UPDATE admins SET password_hash = ? WHERE username = ?",
+                     (generate_password_hash(password), "admin"))
+
+
 def init_db(conn=None, seed=True):
     own = conn is None
     conn = conn or connect()
@@ -278,8 +291,11 @@ def init_db(conn=None, seed=True):
                 _seed_trips(conn)
             conn.execute(
                 "INSERT OR IGNORE INTO admins (username, password_hash) VALUES (?, ?)",
-                ("admin", generate_password_hash("admin123")),
+                ("admin", generate_password_hash(os.environ.get("ADMIN_PASSWORD") or "admin123")),
             )
+        # If ADMIN_PASSWORD is set (e.g. in Vercel's Environment Variables), the admin
+        # account always uses it: changing the variable changes the password on next start.
+        _sync_admin_password(conn)
         # One-time cleanup of sample trips that an earlier, racy start-up inserted twice.
         # Never touches a trip that already has bookings.
         if _claim(conn, "dedupe_v1"):
