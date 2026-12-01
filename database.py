@@ -1,5 +1,6 @@
 """Database layer: SQLite connection helpers, schema and seed data."""
 import os
+import re
 import sqlite3
 from datetime import date, timedelta
 
@@ -157,8 +158,21 @@ class LibsqlConnection:
     def __init__(self, raw):
         self._raw = raw
 
+    @staticmethod
+    def _bind(sql, params):
+        """sqlite3 accepts a dict for :name placeholders; turn that into ? placeholders in order."""
+        if isinstance(params, dict):
+            names = []
+            def repl(m):
+                names.append(m.group(1))
+                return "?"
+            sql = re.sub(r"(?<![:\w]):([A-Za-z_]\w*)", repl, sql)
+            return sql, tuple(params[n] for n in names)
+        return sql, tuple(params)
+
     def execute(self, sql, params=()):
-        return _Cursor(self._raw.execute(sql, tuple(params)))
+        sql, params = self._bind(sql, params)
+        return _Cursor(self._raw.execute(sql, params))
 
     def executemany(self, sql, seq):
         return _Cursor(self._raw.executemany(sql, [tuple(p) for p in seq]))

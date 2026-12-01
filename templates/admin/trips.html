@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import trip_thumb %}
 {% block title %}Manage trips{% endblock %}
 {% block content %}
 {% include "admin/_nav.html" %}
@@ -13,7 +14,7 @@
       <tbody>
       {% for t in trips %}
         <tr>
-          <td>{{ t.emoji }} <strong>{{ t.title }}</strong><div class="muted small">{{ t.destination }} · {{ t.category }}</div></td>
+          <td><div class="trip-cell">{{ trip_thumb(t) }}<span><strong>{{ t.title }}</strong><div class="muted small">{{ t.destination }} · {{ t.category }}</div></span></div></td>
           <td>{{ t.start_date|pretty_date }}</td>
           <td>{{ t.price|money }}</td>
           <td>{{ t.capacity - t.seats_left }} / {{ t.capacity }}</td>

@@ -6,7 +6,7 @@ import re
 import secrets
 from datetime import datetime
 from functools import wraps
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    session, url_for)
@@ -107,12 +107,16 @@ def create_app(db_path=None):
     @app.template_filter("photo")
     def photo(file, width=960):
         """Resized image URL for a Wikimedia Commons file name (standard thumbnail widths)."""
+        if str(file).startswith("https://"):
+            return str(file)  # a full image link entered by an admin is used as it is
         name = quote(str(file).replace(" ", "_"))
         return f"https://commons.wikimedia.org/wiki/Special:FilePath/{name}?width={int(width)}"
 
     @app.template_filter("photo_page")
     def photo_page(file):
         """The Commons page for a file, which shows its author and licence."""
+        if str(file).startswith("https://"):
+            return str(file)
         return "https://commons.wikimedia.org/wiki/File:" + quote(str(file).replace(" ", "_"))
 
     @app.template_filter("pretty_date")
@@ -301,7 +305,7 @@ def create_app(db_path=None):
     def load_booking(reference):
         db = get_db()
         b = db.execute(
-            """SELECT b.*, t.title, t.destination, t.start_date, t.duration_days, t.emoji, t.theme
+            """SELECT b.*, t.title, t.destination, t.start_date, t.duration_days, t.image_file, t.theme
                FROM bookings b JOIN trips t ON t.id = b.trip_id
                WHERE b.reference = ?""",
             (reference.upper(),),
@@ -311,7 +315,9 @@ def create_app(db_path=None):
         pax = db.execute(
             "SELECT * FROM passengers WHERE booking_id = ? ORDER BY id", (b["id"],)
         ).fetchall()
-        return dict(b), pax
+        b = dict(b)
+        b["c1"], b["c2"] = THEMES[b["theme"] % len(THEMES)]
+        return b, pax
 
     @app.route("/booking/<reference>/success")
     def booking_success(reference):
@@ -395,6 +401,26 @@ def create_app(db_path=None):
         rows = get_db().execute("SELECT * FROM trips ORDER BY id DESC").fetchall()
         return render_template("admin/trips.html", trips=[trip_with_seats(r) for r in rows])
 
+    def clean_photo(value):
+        """Accepts a Commons file name / file-page link, or any https image link. Returns (value, error)."""
+        value = value.strip()
+        if not value:
+            return "", None
+        m = re.match(r"^https?://commons\.wikimedia\.org/wiki/(?:File|Special:FilePath):(.+?)(?:\?.*)?$", value, re.I) \
+            or re.match(r"^https?://commons\.wikimedia\.org/wiki/Special:FilePath/(.+?)(?:\?.*)?$", value, re.I)
+        if m:
+            value = unquote(m.group(1))
+        if value.lower().startswith("http://"):
+            return value, "The photo link must start with https://"
+        if value.lower().startswith("https://"):
+            if len(value) > 500 or re.search(r"[\s<>\"']", value):
+                return value, "That photo link looks invalid. Paste the direct link to the image."
+            return value, None
+        value = re.sub(r"^(File|Image):", "", value, flags=re.I).strip()
+        if not value or len(value) > 200 or re.search(r"[<>\"'/?#]", value):
+            return value, "Enter a Wikimedia Commons file name or a full https:// image link."
+        return value, None
+
     def read_trip_form():
         f = request.form
         data = {
@@ -407,11 +433,14 @@ def create_app(db_path=None):
             "price": f.get("price", "").strip(),
             "capacity": f.get("capacity", "").strip(),
             "start_date": f.get("start_date", "").strip(),
-            "emoji": f.get("emoji", "").strip() or "🧭",
+            "image_file": f.get("image_file", "").strip(),
             "theme": f.get("theme", "0").strip(),
             "is_active": 1 if f.get("is_active") else 0,
         }
         errors = []
+        data["image_file"], photo_error = clean_photo(data["image_file"])
+        if photo_error:
+            errors.append(photo_error)
         for key, label in (("title", "Title"), ("destination", "Destination"),
                            ("description", "Description")):
             if not data[key]:
@@ -446,16 +475,16 @@ def create_app(db_path=None):
     @app.route("/admin/trips/new", methods=["GET", "POST"])
     @admin_required
     def admin_trip_new():
-        data, errors = {"is_active": 1, "emoji": "🧭", "theme": 0}, []
+        data, errors = {"is_active": 1, "image_file": "", "theme": 0}, []
         if request.method == "POST":
             data, errors = read_trip_form()
             if not errors:
                 db = get_db()
                 db.execute(
                     """INSERT INTO trips (title, destination, category, description, itinerary,
-                       duration_days, price, capacity, start_date, emoji, theme, is_active)
+                       duration_days, price, capacity, start_date, image_file, theme, is_active)
                        VALUES (:title,:destination,:category,:description,:itinerary,
-                       :duration_days,:price,:capacity,:start_date,:emoji,:theme,:is_active)""",
+                       :duration_days,:price,:capacity,:start_date,:image_file,:theme,:is_active)""",
                     data)
                 db.commit()
                 flash("Trip created.", "success")
@@ -481,7 +510,7 @@ def create_app(db_path=None):
                 db.execute(
                     """UPDATE trips SET title=:title, destination=:destination, category=:category,
                        description=:description, itinerary=:itinerary, duration_days=:duration_days,
-                       price=:price, capacity=:capacity, start_date=:start_date, emoji=:emoji,
+                       price=:price, capacity=:capacity, start_date=:start_date, image_file=:image_file,
                        theme=:theme, is_active=:is_active WHERE id=:id""",
                     data)
                 db.commit()

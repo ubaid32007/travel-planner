@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge %}
+{% from "_macros.html" import status_badge, trip_thumb %}
 {% block title %}Booking {{ b.reference }}{% endblock %}
 {% block content %}
 {% include "admin/_nav.html" %}
@@ -11,7 +11,7 @@
         <h1 class="mono">{{ b.reference }}</h1>{{ status_badge(b.status) }}
       </div>
       <dl class="facts">
-        <div><dt>Trip</dt><dd>{{ b.emoji }} {{ b.title }}</dd></div>
+        <div><dt>Trip</dt><dd class="trip-cell">{{ trip_thumb(b) }}{{ b.title }}</dd></div>
         <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>
         <div><dt>Contact</dt><dd>{{ b.contact_name }}</dd></div>
         <div><dt>Email</dt><dd>{{ b.email }}</dd></div>

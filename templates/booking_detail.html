@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge %}
+{% from "_macros.html" import status_badge, trip_thumb %}
 {% block title %}Booking {{ b.reference }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="{{ url_for('track') }}">← Track another booking</a></p>
@@ -43,7 +43,7 @@
 
   <aside class="panel sticky">
     <h2>Trip details</h2>
-    <p><strong>{{ b.emoji }} {{ b.title }}</strong></p>
+    <p class="trip-cell">{{ trip_thumb(b) }}<strong>{{ b.title }}</strong></p>
     <dl class="facts">
       <div><dt>Destination</dt><dd>{{ b.destination }}</dd></div>
       <div><dt>Departure</dt><dd>{{ b.start_date|pretty_date }}</dd></div>

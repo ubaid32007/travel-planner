@@ -3,15 +3,21 @@
 {% endmacro %}
 
 {% macro trip_cover(trip, big=False, width=960, eager=False) %}
-  {# The colour gradient and emoji sit behind the photo, so they show if no photo is set or it fails to load. #}
+  {# The colour gradient and place name sit behind the photo, so they show if no photo is set or it fails to load. #}
   <div class="cover {{ 'cover-big' if big }}" style="--c1: {{ trip.c1 }}; --c2: {{ trip.c2 }};">
-    <span class="cover-emoji" aria-hidden="true">{{ trip.emoji }}</span>
+    <span class="cover-name" aria-hidden="true">{{ trip.destination }}</span>
     {% if trip.image_file %}
       <img src="{{ trip.image_file|photo(width) }}" alt="Photo of {{ trip.destination }}"
            loading="{{ 'eager' if eager else 'lazy' }}" decoding="async" onerror="this.remove()">
     {% endif %}
     <span class="chip">{{ trip.category }}</span>
   </div>
+{% endmacro %}
+
+{% macro trip_thumb(trip) %}
+  <span class="thumb" style="--c1: {{ trip.c1 }}; --c2: {{ trip.c2 }};">
+    {% if trip.image_file %}<img src="{{ trip.image_file|photo(240) }}" alt="" loading="lazy" decoding="async" onerror="this.remove()">{% endif %}
+  </span>
 {% endmacro %}
 
 {% macro errors_box(errors) %}

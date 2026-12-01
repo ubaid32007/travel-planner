@@ -3,7 +3,7 @@
 {% block title %}Booking received{% endblock %}
 {% block content %}
 <div class="panel center narrow">
-  <div class="big-emoji">🎉</div>
+  <div class="done-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
   <h1>Request received!</h1>
   <p class="muted">Keep your reference number. You'll need it with your email to check the status.</p>
   <div class="refbox" id="ref">{{ b.reference }}</div>
