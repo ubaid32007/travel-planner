@@ -2,9 +2,14 @@
   <span class="badge badge-{{ status|lower }}">{{ status }}</span>
 {% endmacro %}
 
-{% macro trip_cover(trip, big=False) %}
+{% macro trip_cover(trip, big=False, width=960, eager=False) %}
+  {# The colour gradient and emoji sit behind the photo, so they show if no photo is set or it fails to load. #}
   <div class="cover {{ 'cover-big' if big }}" style="--c1: {{ trip.c1 }}; --c2: {{ trip.c2 }};">
-    <span class="cover-emoji">{{ trip.emoji }}</span>
+    <span class="cover-emoji" aria-hidden="true">{{ trip.emoji }}</span>
+    {% if trip.image_file %}
+      <img src="{{ trip.image_file|photo(width) }}" alt="Photo of {{ trip.destination }}"
+           loading="{{ 'eager' if eager else 'lazy' }}" decoding="async" onerror="this.remove()">
+    {% endif %}
     <span class="chip">{{ trip.category }}</span>
   </div>
 {% endmacro %}

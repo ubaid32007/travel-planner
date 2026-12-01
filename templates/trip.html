@@ -1,13 +1,28 @@
 {% extends "base.html" %}
-{% from "_macros.html" import trip_cover %}
 {% block title %}{{ trip.title }}{% endblock %}
+{% block bodyclass %}has-hero{% endblock %}
+
+{% block hero %}
+{% set ph = PHOTOS|selectattr('file', 'equalto', trip.image_file)|first %}
+<section class="hero hero-trip" style="--c1: {{ trip.c1 }}; --c2: {{ trip.c2 }};">
+  {% if trip.image_file %}
+    <img class="hero-img" src="{{ trip.image_file|photo(1920) }}" alt="Photo of {{ trip.destination }}" fetchpriority="high" onerror="this.remove()">
+  {% endif %}
+  <div class="container hero-inner">
+    <p class="crumbs"><a href="{{ url_for('index') }}">← All trips</a></p>
+    <span class="chip">{{ trip.category }}</span>
+    <h1>{{ trip.title }}</h1>
+    <p class="where">{{ trip.destination }}</p>
+  </div>
+  {% if trip.image_file %}
+    <a class="photo-credit" href="{{ trip.image_file|photo_page }}" rel="noopener">Photo: {{ ph.place if ph else 'Wikimedia Commons' }}{% if ph %}, Wikimedia Commons{% endif %}</a>
+  {% endif %}
+</section>
+{% endblock %}
+
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('index') }}">← All trips</a></p>
 <div class="detail">
   <div class="detail-main">
-    {{ trip_cover(trip, big=True) }}
-    <h1>{{ trip.title }}</h1>
-    <p class="muted">📍 {{ trip.destination }}</p>
     <p class="lead">{{ trip.description }}</p>
 
     {% if itinerary %}

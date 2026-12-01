@@ -11,6 +11,28 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DEFAULT_DB = "/tmp/travel.db" if os.environ.get("VERCEL") else os.path.join(BASE_DIR, "travel.db")
 DB_PATH = os.environ.get("TRIPPLANNER_DB", _DEFAULT_DB)
 
+# Destination photos, hosted by Wikimedia Commons (free-licensed). Each entry names the
+# Commons file; its file page lists the author and licence and is linked from the site.
+# "credit" is filled in only where the author/licence were checked on the file page.
+PHOTOS = [
+    {"title": "Hunza Valley Escape", "place": "Hunza Valley",
+     "file": "Hunza Valley, view from Eagle's Nest.jpg", "credit": ""},
+    {"title": "Skardu & Deosai Adventure", "place": "Deosai Plains",
+     "file": "Deosai Plains - Bara Pani.jpg", "credit": ""},
+    {"title": "Swat & Kalam Weekend", "place": "Mahodand Lake, Kalam",
+     "file": "Mahodand Lake Kalam.jpg", "credit": ""},
+    {"title": "Lahore Heritage Walk", "place": "Badshahi Mosque, Lahore",
+     "file": "Badshahi Mosque Lahore 2014.JPG", "credit": ""},
+    {"title": "Fairy Meadows & Nanga Parbat", "place": "Nanga Parbat from Fairy Meadows",
+     "file": "Nanga Parbat (Fairy Meadows).jpg", "credit": ""},
+    {"title": "Neelum Valley Retreat", "place": "Neelum Valley",
+     "file": "Azad Kashmir - Neelum Valley.jpg", "credit": ""},
+    {"title": "Karachi Coast & Cuisine", "place": "Clifton Beach, Karachi",
+     "file": "Clifton Beach Karachi.JPG", "credit": ""},
+    {"title": "Kaghan & Naran Family Tour", "place": "Lake Saif ul Malook",
+     "file": "The Lake Saif Ul Malook.jpg", "credit": "Osama Syed, CC BY-SA 4.0"},
+]
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS admins (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,6 +53,7 @@ CREATE TABLE IF NOT EXISTS trips (
     start_date TEXT NOT NULL,
     emoji TEXT NOT NULL DEFAULT '🧭',
     theme INTEGER NOT NULL DEFAULT 0,
+    image_file TEXT NOT NULL DEFAULT '',
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -249,17 +272,18 @@ def _claim(conn, key):
 
 def _migrate(conn):
     """Add columns introduced after the first release to databases that already exist."""
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
-    for name, ddl in (
-        ("booking_type", "ALTER TABLE bookings ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'Individual'"),
-        ("family_name", "ALTER TABLE bookings ADD COLUMN family_name TEXT NOT NULL DEFAULT ''"),
+    for table, name, ddl in (
+        ("bookings", "booking_type", "ALTER TABLE bookings ADD COLUMN booking_type TEXT NOT NULL DEFAULT 'Individual'"),
+        ("bookings", "family_name", "ALTER TABLE bookings ADD COLUMN family_name TEXT NOT NULL DEFAULT ''"),
+        ("trips", "image_file", "ALTER TABLE trips ADD COLUMN image_file TEXT NOT NULL DEFAULT ''"),
     ):
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
         if name not in cols:
             try:
                 conn.execute(ddl)
             except Exception:
                 # Another instance may have added it a moment ago; re-check before giving up.
-                again = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
+                again = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
                 if name not in again:
                     raise
 
@@ -304,6 +328,14 @@ def init_db(conn=None, seed=True):
                    WHERE id NOT IN (SELECT MIN(id) FROM trips GROUP BY title, destination, start_date)
                      AND id NOT IN (SELECT trip_id FROM bookings)"""
             )
+        # One-time: give the sample trips their destination photos. Only fills trips that
+        # have no image yet, so a photo set later by an admin is never overwritten.
+        if _claim(conn, "photos_v1"):
+            for p in PHOTOS:
+                conn.execute(
+                    "UPDATE trips SET image_file = ? WHERE title = ? AND image_file = ''",
+                    (p["file"], p["title"]),
+                )
     conn.commit()
     if own:
         conn.close()

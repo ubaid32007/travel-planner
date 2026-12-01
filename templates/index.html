@@ -1,12 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import trip_cover %}
 {% block title %}Trips{% endblock %}
-{% block content %}
-<section class="hero">
-  <h1>Find your next journey</h1>
-  <p>Browse hand-picked trips across Pakistan, send a booking request in minutes and follow its status any time.</p>
-</section>
+{% block bodyclass %}has-hero{% endblock %}
 
+{% block hero %}
+<section class="hero">
+  <img class="hero-img" src="{{ HERO_PHOTO.file|photo(1920) }}" alt="" fetchpriority="high" onerror="this.remove()">
+  <div class="container hero-inner">
+    <h1>See Pakistan from Hunza to the Arabian Sea</h1>
+    <p>Choose a trip, send a booking request in minutes, and follow its status with your reference number.</p>
+  </div>
+  <a class="photo-credit" href="{{ HERO_PHOTO.file|photo_page }}" rel="noopener">Photo: {{ HERO_PHOTO.place }}, Wikimedia Commons</a>
+</section>
+{% endblock %}
+
+{% block content %}
 <form class="filters" method="get" action="{{ url_for('index') }}">
   <input type="search" name="q" value="{{ q }}" placeholder="Search destination or keyword" aria-label="Search trips">
   <select name="category" aria-label="Category">
@@ -29,14 +37,14 @@
   {% for t in trips %}
   <article class="card">
     <a href="{{ url_for('trip_detail', trip_id=t.id) }}" class="card-link" aria-label="{{ t.title }}">
-      {{ trip_cover(t) }}
+      {{ trip_cover(t, eager=loop.index <= 3) }}
     </a>
     <div class="card-body">
       <h2><a href="{{ url_for('trip_detail', trip_id=t.id) }}">{{ t.title }}</a></h2>
-      <p class="muted">📍 {{ t.destination }}</p>
+      <p class="where">{{ t.destination }}</p>
       <p class="meta">
-        <span>🗓 {{ t.start_date|pretty_date }}</span>
-        <span>⏱ {{ t.duration_days }} day{{ 's' if t.duration_days != 1 }}</span>
+        <span>Departs {{ t.start_date|pretty_date }}</span>
+        <span>{{ t.duration_days }} day{{ 's' if t.duration_days != 1 }}</span>
       </p>
       <div class="card-foot">
         <div>
@@ -44,7 +52,7 @@
           <div class="muted small">per person</div>
         </div>
         {% if t.seats_left > 0 %}
-          <a class="btn" href="{{ url_for('trip_detail', trip_id=t.id) }}">View trip</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('trip_detail', trip_id=t.id) }}">View trip</a>
         {% else %}
           <span class="badge badge-rejected">Sold out</span>
         {% endif %}

@@ -6,6 +6,7 @@ import re
 import secrets
 from datetime import datetime
 from functools import wraps
+from urllib.parse import quote
 
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    session, url_for)
@@ -103,6 +104,17 @@ def create_app(db_path=None):
     def money(value):
         return f"PKR {value:,.0f}"
 
+    @app.template_filter("photo")
+    def photo(file, width=960):
+        """Resized image URL for a Wikimedia Commons file name (standard thumbnail widths)."""
+        name = quote(str(file).replace(" ", "_"))
+        return f"https://commons.wikimedia.org/wiki/Special:FilePath/{name}?width={int(width)}"
+
+    @app.template_filter("photo_page")
+    def photo_page(file):
+        """The Commons page for a file, which shows its author and licence."""
+        return "https://commons.wikimedia.org/wiki/File:" + quote(str(file).replace(" ", "_"))
+
     @app.template_filter("pretty_date")
     def pretty_date(value):
         try:
@@ -124,6 +136,8 @@ def create_app(db_path=None):
             "BOOKING_STATUSES": BOOKING_STATUSES,
             "CATEGORIES": CATEGORIES,
             "THEMES": THEMES,
+            "PHOTOS": database.PHOTOS,
+            "HERO_PHOTO": database.PHOTOS[0],
         }
 
     def admin_required(view):
