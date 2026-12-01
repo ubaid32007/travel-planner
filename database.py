@@ -342,6 +342,12 @@ def init_db(conn=None, seed=True):
                    WHERE id NOT IN (SELECT MIN(id) FROM trips GROUP BY title, destination, start_date)
                      AND id NOT IN (SELECT trip_id FROM bookings)"""
             )
+        # One-time: remove trips saved with column names as values by the old Turso binding bug.
+        if _claim(conn, "badbind_v1"):
+            conn.execute(
+                """DELETE FROM trips WHERE title = 'title' AND destination = 'destination'
+                     AND id NOT IN (SELECT trip_id FROM bookings)"""
+            )
         # One-time: give the sample trips their destination photos. Only fills trips that
         # have no image yet, so a photo set later by an admin is never overwritten.
         if _claim(conn, "photos_v1"):
