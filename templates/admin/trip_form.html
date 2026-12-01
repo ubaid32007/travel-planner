@@ -6,12 +6,19 @@
   var input = document.getElementById('image-file'), box = document.getElementById('photo-preview'), img = document.getElementById('photo-preview-img'), t;
   function url(v) {
     v = v.trim(); if (!v) return '';
+    if (/^\/media\/\d+$/.test(v)) return v;
     if (/^https:\/\//i.test(v)) { var m = v.match(/commons\.wikimedia\.org\/wiki\/(?:File|Special:FilePath)[:\/]([^?]+)/i); if (!m) return v; v = decodeURIComponent(m[1]); }
     if (/^http:/i.test(v) || /[<>"'\/?#]/.test(v)) return '';
     return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(v.replace(/^(File|Image):/i, '').replace(/ /g, '_')) + '?width=640';
   }
   img.onerror = function () { img.style.visibility = 'hidden'; };
   img.onload = function () { img.style.visibility = 'visible'; };
+  var up = document.getElementById('photo-upload');
+  up.addEventListener('change', function () {
+    var f = up.files[0]; if (!f) return;
+    if (f.size > 4 * 1024 * 1024) { alert('That photo is over 4 MB. Choose a smaller one.'); up.value = ''; return; }
+    box.hidden = false; img.src = URL.createObjectURL(f);
+  });
   input.addEventListener('input', function () {
     clearTimeout(t); t = setTimeout(function () { var u = url(input.value); box.hidden = !u; if (u) img.src = u; }, 400);
   });
@@ -21,7 +28,7 @@
 {% include "admin/_nav.html" %}
 <h1>{{ 'Add trip' if mode == 'new' else 'Edit trip' }}</h1>
 {{ errors_box(errors) }}
-<form method="post" class="panel stack">
+<form method="post" class="panel stack" enctype="multipart/form-data">
   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
   <div class="two">
     <label>Title <input name="title" required value="{{ trip.title or '' }}"></label>
@@ -36,7 +43,10 @@
     <label>Price per person (PKR) <input type="number" min="0" step="100" name="price" required value="{{ trip.get('price')|int if trip.get('price') not in (none, '') else '' }}"></label>
     <label>Capacity (seats) <input type="number" min="1" name="capacity" required value="{{ trip.capacity or '' }}"></label>
   </div>
-  <label>Photo of the place <span class="muted small">(optional: a Wikimedia Commons file name or page link, or a direct https:// image link)</span>
+  <label>Upload a photo of the place <span class="muted small">(JPG, PNG or WebP, up to 4 MB)</span>
+    <input type="file" name="photo_upload" id="photo-upload" accept="image/jpeg,image/png,image/webp">
+  </label>
+  <label>Or use a photo link <span class="muted small">(Wikimedia Commons file name or page link, or a direct https:// image link. Clear it to remove the photo.)</span>
     <input name="image_file" id="image-file" list="photo-list" maxlength="500" value="{{ trip.image_file or '' }}"
            placeholder="e.g. Hunza_Valley,_view_from_Eagle's_Nest.jpg" autocomplete="off">
     <datalist id="photo-list">
@@ -45,7 +55,7 @@
   </label>
   <div class="photo-preview" id="photo-preview" {{ 'hidden' if not trip.image_file }}>
     <img id="photo-preview-img" alt="Photo preview" {% if trip.image_file %}src="{{ trip.image_file|photo(640) }}"{% endif %}>
-    <p class="muted small" id="photo-preview-msg">Preview. If it does not appear, the link or file name is wrong.</p>
+    <p class="muted small" id="photo-preview-msg">Preview. If it does not appear, the link or file name is wrong. An uploaded photo replaces the link when you save.</p>
   </div>
   <label>Card colour
     <select name="theme">

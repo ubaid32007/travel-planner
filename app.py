@@ -1,5 +1,7 @@
 """Travel Booking & Trip Planner - Flask application (TEAM 17)."""
+import base64
 import hashlib
+import io
 import hmac
 import os
 import re
@@ -11,6 +13,10 @@ from urllib.parse import quote, unquote
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    session, url_for)
 from werkzeug.security import check_password_hash
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+Image.MAX_IMAGE_PIXELS = 40_000_000
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # Vercel rejects request bodies over ~4.5 MB
 
 import database
 
@@ -44,6 +50,7 @@ def create_app(db_path=None):
     app = Flask(__name__)
     app.config["SECRET_KEY"] = _secret_key()
     app.config["DB_PATH"] = db_path or database.DB_PATH
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -107,15 +114,15 @@ def create_app(db_path=None):
     @app.template_filter("photo")
     def photo(file, width=960):
         """Resized image URL for a Wikimedia Commons file name (standard thumbnail widths)."""
-        if str(file).startswith("https://"):
-            return str(file)  # a full image link entered by an admin is used as it is
+        if str(file).startswith(("https://", "/media/")):
+            return str(file)  # an uploaded photo or a full image link entered by an admin is used as it is
         name = quote(str(file).replace(" ", "_"))
         return f"https://commons.wikimedia.org/wiki/Special:FilePath/{name}?width={int(width)}"
 
     @app.template_filter("photo_page")
     def photo_page(file):
         """The Commons page for a file, which shows its author and licence."""
-        if str(file).startswith("https://"):
+        if str(file).startswith(("https://", "/media/")):
             return str(file)
         return "https://commons.wikimedia.org/wiki/File:" + quote(str(file).replace(" ", "_"))
 
@@ -406,6 +413,8 @@ def create_app(db_path=None):
         value = value.strip()
         if not value:
             return "", None
+        if re.fullmatch(r"/media/\d+", value):
+            return value, None
         m = re.match(r"^https?://commons\.wikimedia\.org/wiki/(?:File|Special:FilePath):(.+?)(?:\?.*)?$", value, re.I) \
             or re.match(r"^https?://commons\.wikimedia\.org/wiki/Special:FilePath/(.+?)(?:\?.*)?$", value, re.I)
         if m:
@@ -420,6 +429,51 @@ def create_app(db_path=None):
         if not value or len(value) > 200 or re.search(r"[<>\"'/?#]", value):
             return value, "Enter a Wikimedia Commons file name or a full https:// image link."
         return value, None
+
+    def process_upload(file):
+        """Validate and shrink an uploaded picture. Returns (base64 jpeg, error)."""
+        raw = file.read(MAX_UPLOAD_BYTES + 1)
+        if len(raw) > MAX_UPLOAD_BYTES:
+            return None, "That photo is too large. Use one under 4 MB."
+        try:
+            img = Image.open(io.BytesIO(raw))
+            if img.format not in ("JPEG", "PNG", "WEBP"):
+                return None, "Upload a JPG, PNG or WebP photo."
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((1920, 1920))
+            if img.mode in ("RGBA", "LA", "P"):
+                img = img.convert("RGBA")
+                bg = Image.new("RGB", img.size, (255, 255, 255))
+                bg.paste(img, mask=img.split()[-1])
+                img = bg
+            else:
+                img = img.convert("RGB")
+            out = io.BytesIO()
+            img.save(out, "JPEG", quality=82, optimize=True, progressive=True)
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
+            return None, "That file could not be read as a photo. Try a JPG, PNG or WebP."
+        return base64.b64encode(out.getvalue()).decode("ascii"), None
+
+    def save_upload(db, b64):
+        cur = db.execute("INSERT INTO photos (mime, data) VALUES ('image/jpeg', ?)", (b64,))
+        return f"/media/{cur.lastrowid}"
+
+    def drop_unused_photos(db):
+        db.execute("DELETE FROM photos WHERE '/media/' || id NOT IN (SELECT image_file FROM trips)")
+
+    @app.route("/media/<int:photo_id>")
+    def media(photo_id):
+        row = get_db().execute("SELECT mime, data FROM photos WHERE id = ?", (photo_id,)).fetchone()
+        if not row:
+            abort(404)
+        resp = app.response_class(base64.b64decode(row["data"]), mimetype=row["mime"])
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
+
+    @app.errorhandler(413)
+    def too_large(_e):
+        return render_template("error.html", code=413,
+                               message="That upload is too large. Photos must be under 4 MB."), 413
 
     def read_trip_form():
         f = request.form
@@ -438,6 +492,12 @@ def create_app(db_path=None):
             "is_active": 1 if f.get("is_active") else 0,
         }
         errors = []
+        upload = request.files.get("photo_upload")
+        data["_upload"] = None
+        if upload and upload.filename:
+            data["_upload"], upload_error = process_upload(upload)
+            if upload_error:
+                errors.append(upload_error)
         data["image_file"], photo_error = clean_photo(data["image_file"])
         if photo_error:
             errors.append(photo_error)
@@ -480,12 +540,16 @@ def create_app(db_path=None):
             data, errors = read_trip_form()
             if not errors:
                 db = get_db()
+                b64 = data.pop("_upload", None)
+                if b64:
+                    data["image_file"] = save_upload(db, b64)
                 db.execute(
                     """INSERT INTO trips (title, destination, category, description, itinerary,
                        duration_days, price, capacity, start_date, image_file, theme, is_active)
                        VALUES (:title,:destination,:category,:description,:itinerary,
                        :duration_days,:price,:capacity,:start_date,:image_file,:theme,:is_active)""",
                     data)
+                drop_unused_photos(db)
                 db.commit()
                 flash("Trip created.", "success")
                 return redirect(url_for("admin_trips"))
@@ -507,12 +571,16 @@ def create_app(db_path=None):
                 if data["capacity"] < taken:
                     errors.append(f"Capacity cannot be lower than the {taken} seats already booked.")
             if not errors:
+                b64 = data.pop("_upload", None)
+                if b64:
+                    data["image_file"] = save_upload(db, b64)
                 db.execute(
                     """UPDATE trips SET title=:title, destination=:destination, category=:category,
                        description=:description, itinerary=:itinerary, duration_days=:duration_days,
                        price=:price, capacity=:capacity, start_date=:start_date, image_file=:image_file,
                        theme=:theme, is_active=:is_active WHERE id=:id""",
                     data)
+                drop_unused_photos(db)
                 db.commit()
                 flash("Trip updated.", "success")
                 return redirect(url_for("admin_trips"))
@@ -536,6 +604,7 @@ def create_app(db_path=None):
             flash("This trip has bookings, so it can't be deleted. Hide it instead.", "error")
         else:
             db.execute("DELETE FROM trips WHERE id = ?", (trip_id,))
+            drop_unused_photos(db)
             db.commit()
             flash("Trip deleted.", "success")
         return redirect(url_for("admin_trips"))

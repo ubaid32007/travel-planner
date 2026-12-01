@@ -14,7 +14,7 @@
     <h1>{{ trip.title }}</h1>
     <p class="where">{{ trip.destination }}</p>
   </div>
-  {% if trip.image_file %}
+  {% if trip.image_file and not trip.image_file.startswith('/media/') %}
     <a class="photo-credit" href="{{ trip.image_file|photo_page }}" rel="noopener">Photo: {{ ph.place if ph else 'Wikimedia Commons' }}{% if ph %}, Wikimedia Commons{% endif %}</a>
   {% endif %}
 </section>
