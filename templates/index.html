@@ -10,7 +10,9 @@
     <h1>See Pakistan from Hunza to the Arabian Sea</h1>
     <p>Choose a trip, send a booking request in minutes, and follow its status with your reference number.</p>
   </div>
+  {% if not HERO_PHOTO.custom %}
   <a class="photo-credit" href="{{ HERO_PHOTO.file|photo_page }}" rel="noopener">Photo: {{ HERO_PHOTO.place }}, Wikimedia Commons</a>
+  {% endif %}
 </section>
 {% endblock %}
 

@@ -56,6 +56,7 @@
   <div class="photo-preview" id="photo-preview" {{ 'hidden' if not trip.image_file }}>
     <img id="photo-preview-img" alt="Photo preview" {% if trip.image_file %}src="{{ trip.image_file|photo(640) }}"{% endif %}>
     <p class="muted small" id="photo-preview-msg">Preview. If it does not appear, the link or file name is wrong. An uploaded photo replaces the link when you save.</p>
+    {% if trip.image_file %}<label class="check"><input type="checkbox" name="remove_photo" id="remove-photo"> Remove this photo</label>{% endif %}
   </div>
   <label>Card colour
     <select name="theme">

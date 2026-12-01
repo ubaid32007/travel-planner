@@ -140,6 +140,13 @@ def create_app(db_path=None):
         except ValueError:
             return value
 
+    def hero_photo():
+        """The home-page photo: the admin's choice, else the built-in Hunza photo."""
+        row = get_db().execute("SELECT value FROM settings WHERE key = 'hero_image'").fetchone()
+        if row and row["value"]:
+            return {"file": row["value"], "place": "", "custom": True}
+        return dict(database.PHOTOS[0], custom=False)
+
     @app.context_processor
     def inject_globals():
         return {
@@ -148,7 +155,7 @@ def create_app(db_path=None):
             "CATEGORIES": CATEGORIES,
             "THEMES": THEMES,
             "PHOTOS": database.PHOTOS,
-            "HERO_PHOTO": database.PHOTOS[0],
+            "HERO_PHOTO": hero_photo() if request.endpoint in ("index", "admin_home_photo") else database.PHOTOS[0],
         }
 
     def admin_required(view):
@@ -402,6 +409,42 @@ def create_app(db_path=None):
         return render_template("admin/dashboard.html", counts=counts, revenue=revenue,
                                trips_total=trips_total, recent=recent)
 
+    @app.route("/admin/home-photo", methods=["GET", "POST"])
+    @admin_required
+    def admin_home_photo():
+        db = get_db()
+        errors = []
+        if request.method == "POST":
+            action = request.form.get("action", "save")
+            if action == "reset":
+                db.execute("DELETE FROM settings WHERE key = 'hero_image'")
+                drop_unused_photos(db)
+                db.commit()
+                flash("Home page photo reset to the default.", "success")
+                return redirect(url_for("admin_home_photo"))
+            value, b64 = request.form.get("image_file", "").strip(), None
+            upload = request.files.get("photo_upload")
+            if upload and upload.filename:
+                b64, err = process_upload(upload)
+                if err:
+                    errors.append(err)
+            else:
+                value, err = clean_photo(value)
+                if err:
+                    errors.append(err)
+                elif not value:
+                    errors.append("Upload a photo or enter a photo link. To go back to the default, use Reset to default.")
+            if not errors:
+                if b64:
+                    value = save_upload(db, b64)
+                db.execute("INSERT INTO settings (key, value) VALUES ('hero_image', ?) "
+                           "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (value,))
+                drop_unused_photos(db)
+                db.commit()
+                flash("Home page photo updated.", "success")
+                return redirect(url_for("admin_home_photo"))
+        return render_template("admin/home_photo.html", errors=errors)
+
     @app.route("/admin/trips")
     @admin_required
     def admin_trips():
@@ -459,7 +502,8 @@ def create_app(db_path=None):
         return f"/media/{cur.lastrowid}"
 
     def drop_unused_photos(db):
-        db.execute("DELETE FROM photos WHERE '/media/' || id NOT IN (SELECT image_file FROM trips)")
+        db.execute("DELETE FROM photos WHERE '/media/' || id NOT IN "
+                   "(SELECT image_file FROM trips UNION SELECT value FROM settings)")
 
     @app.route("/media/<int:photo_id>")
     def media(photo_id):
@@ -498,6 +542,8 @@ def create_app(db_path=None):
             data["_upload"], upload_error = process_upload(upload)
             if upload_error:
                 errors.append(upload_error)
+        if f.get("remove_photo") and not data["_upload"]:
+            data["image_file"] = ""
         data["image_file"], photo_error = clean_photo(data["image_file"])
         if photo_error:
             errors.append(photo_error)

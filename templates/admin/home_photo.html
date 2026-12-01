@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import errors_box %}
+{% block title %}Home page photo{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<h1>Home page photo</h1>
+<p class="muted">The large photo at the top of the main page.</p>
+{{ errors_box(errors) }}
+<form method="post" class="panel stack" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="save">
+  <div class="photo-preview" id="photo-preview">
+    <img id="photo-preview-img" alt="Current home page photo" src="{{ HERO_PHOTO.file|photo(640) }}">
+    <p class="muted small">{{ 'Your photo is showing on the main page.' if HERO_PHOTO.custom else 'The default photo (Hunza Valley) is showing on the main page.' }}</p>
+  </div>
+  <label>Upload a new photo <span class="muted small">(JPG, PNG or WebP, up to 4 MB. Wide landscape photos work best.)</span>
+    <input type="file" name="photo_upload" id="photo-upload" accept="image/jpeg,image/png,image/webp">
+  </label>
+  <label>Or use a photo link <span class="muted small">(Wikimedia Commons file name or page link, or a direct https:// image link)</span>
+    <input name="image_file" maxlength="500" autocomplete="off" placeholder="https://...">
+  </label>
+  <div class="actions">
+    <button class="btn" type="submit">Save photo</button>
+  </div>
+</form>
+{% if HERO_PHOTO.custom %}
+<form method="post" class="panel" onsubmit="return confirm('Remove your photo and go back to the default?');">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="reset">
+  <button class="btn btn-danger" type="submit">Remove my photo and use the default</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  var up = document.getElementById('photo-upload'), img = document.getElementById('photo-preview-img');
+  up.addEventListener('change', function () {
+    var f = up.files[0]; if (!f) return;
+    if (f.size > 4 * 1024 * 1024) { alert('That photo is over 4 MB. Choose a smaller one.'); up.value = ''; return; }
+    img.src = URL.createObjectURL(f);
+  });
+})();
+</script>{% endblock %}
